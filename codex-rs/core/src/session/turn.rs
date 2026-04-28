@@ -367,9 +367,8 @@ pub(crate) async fn run_turn(
     let mut client_session =
         prewarmed_client_session.unwrap_or_else(|| sess.services.model_client.new_session());
     // Pending input is drained into history before building the next model request.
-    // However, we defer that drain until after sampling in two cases:
-    // 1. At the start of a turn, so the fresh user prompt in `input` gets sampled first.
-    // 2. After auto-compact, when model/tool continuation needs to resume before any steer.
+    // However, we defer that drain at the start of a turn so the fresh user
+    // prompt in `input` gets sampled first.
     let mut can_drain_pending_input = input.is_empty();
 
     loop {
@@ -496,7 +495,13 @@ pub(crate) async fn run_turn(
                         return None;
                     }
                     client_session.reset_websocket_session();
-                    can_drain_pending_input = !model_needs_follow_up;
+                    // If a user steered the active turn while compaction was
+                    // running, make that latest prompt model-visible before
+                    // resuming older model/tool follow-up from the compacted
+                    // history. Keep non-user pending inputs on the old path so
+                    // mailbox/tool-context ordering does not change.
+                    can_drain_pending_input =
+                        !model_needs_follow_up || sess.has_pending_user_input().await;
                     continue;
                 }
 

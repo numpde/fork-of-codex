@@ -237,6 +237,12 @@ impl TurnState {
         !self.pending_input.is_empty()
     }
 
+    pub(crate) fn has_pending_user_input(&self) -> bool {
+        self.pending_input
+            .iter()
+            .any(|item| matches!(item, ResponseInputItem::Message { role, .. } if role == "user"))
+    }
+
     pub(crate) fn accept_mailbox_delivery_for_current_turn(&mut self) {
         self.set_mailbox_delivery_phase(MailboxDeliveryPhase::CurrentTurn);
     }
